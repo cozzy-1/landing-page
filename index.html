@@ -91,30 +91,87 @@
     </div>
 
     <script type="module">
-       // Import the functions you need from the SDKs you need
-import { initializeApp } from "firebase/app";
-import { getAnalytics } from "firebase/analytics";
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, addDoc, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-// Your web app's Firebase configuration
-// For Firebase JS SDK v7.20.0 and later, measurementId is optional
-const firebaseConfig = {
-  apiKey: "AIzaSyAEI7UPvaElrUkG6QKEG_3zFVd2CmbBQ0k",
-  authDomain: "digital-gift-81d5c.firebaseapp.com",
-  projectId: "digital-gift-81d5c",
-  storageBucket: "digital-gift-81d5c.firebasestorage.app",
-  messagingSenderId: "488399943683",
-  appId: "1:488399943683:web:abd4a16b76cd5cd0b1b636",
-  measurementId: "G-81DHJYFD5F"
-};
+        // Your web app's Firebase configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyAEI7UPvaElrUkG6QKEG_3zFVd2CmbBQ0k",
+            authDomain: "digital-gift-81d5c.firebaseapp.com",
+            projectId: "digital-gift-81d5c",
+            storageBucket: "digital-gift-81d5c.firebasestorage.app",
+            messagingSenderId: "488399943683",
+            appId: "1:488399943683:web:abd4a16b76cd5cd0b1b636",
+            measurementId: "G-81DHJYFD5F"
+        };
 
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
-const analytics = getAnalytics(app); 
-                   
-           
-           
+        let db;
+        let auth;
+        let userId;
+        let isAuthReady = false;
+
+        try {
+            const app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+            
+            async function authenticate() {
+                try {
+                    // Note: __initial_auth_token is an environment variable used for this demo.
+                    // When you run this on your own, you will need to handle authentication as you see fit.
+                    if (typeof __initial_auth_token !== 'undefined') {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                    userId = auth.currentUser?.uid || 'anonymous';
+                    isAuthReady = true;
+                    console.log('Authentication successful. userId:', userId);
+                } catch (error) {
+                    console.error("Authentication Error:", error);
+                    document.getElementById('status-message').textContent = 'Error: Could not authenticate. Please try again later.';
+                }
+            }
+            authenticate();
+        } catch (e) {
+            console.error("Firebase Initialization Error:", e);
+            document.getElementById('status-message').textContent = 'Error: App failed to load. Please try again later.';
+        }
+
+        const form = document.getElementById('waitlist-form');
+        const emailInput = document.getElementById('email-input');
+        const statusMessage = document.getElementById('status-message');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            if (!isAuthReady) {
+                statusMessage.textContent = 'Authenticating, please wait...';
+                return;
+            }
+
+            const email = emailInput.value;
+            statusMessage.textContent = 'Saving...';
+            statusMessage.style.color = '#718096';
+
+            try {
+                const waitlistRef = collection(db, 'waitlist_emails');
+                await addDoc(waitlistRef, {
+                    email: email,
+                    timestamp: new Date().toISOString()
+                });
+                statusMessage.textContent = 'Thank you! We\'ll be in touch soon.';
+                statusMessage.style.color = '#38A169'; // Green color for success
+                emailInput.value = '';
+                emailInput.disabled = true;
+                form.querySelector('button').disabled = true;
+            } catch (error) {
+                console.error("Error writing document:", error);
+                statusMessage.textContent = 'There was an error saving your email. Please try again.';
+                statusMessage.style.color = '#E53E3E'; // Red color for error
+            }
+        });
     </script>
 </body>
 </html>
